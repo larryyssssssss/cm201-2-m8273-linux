@@ -1,0 +1,5 @@
+::sysinit:/usr/local/sbin/m8273-init
+::respawn:/usr/bin/busybox udhcpc -f -i eth0 -s /usr/local/sbin/m8273-lease -x hostname:cm201-m8273 -t 5 -T 3 -A 10
+::respawn:/usr/bin/busybox env GLIBC_TUNABLES=glibc.pthread.rseq=0 /usr/sbin/sshd -De
+::shutdown:/bin/sync
+::shutdown:/bin/mount -o remount,ro /

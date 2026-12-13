@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+
+[ "$(cat /run/m8273-rescue)" = m8273-rescue-v1 ] || fail "需从本项目的 RAM 救援包启动。"
+awk '$5=="/" && $0 ~ / - (rootfs|ramfs|tmpfs) / {ok=1} END{exit !ok}' /proc/self/mountinfo ||
+    fail "当前根目录不在 RAM。"
+[ "$(uname -m)" = aarch64 ] || fail "不是 ARM64。"
+board=/sys/firmware/devicetree/base/compatible
+[ -r "$board" ] && tr '\000' '\n' < "$board" | grep -qx hisilicon,hi3798mv300 ||
+    fail "设备树与已验证 SoC 不符。请读串口和核对主板。"
+disk=/sys/block/mmcblk0
+p9=$disk/mmcblk0p9
+[ "$(cat "$disk/device/type")" = MMC ] || fail "mmcblk0 不是 eMMC。"
+[ "$(cat "$disk/queue/logical_block_size")" = 512 ] || fail "逻辑扇区尺寸不符。"
+[ "$(cat "$disk/size")" = 14942208 ] &&
+[ "$(cat "$p9/start")" = 1290240 ] &&
+[ "$(cat "$p9/size")" = 13651968 ] || fail "分区几何与样机不符。"
+[ -b /dev/mmcblk0p9 ] || fail "缺少目标设备节点。"
+for dev in "$disk" "$disk"/mmcblk0p* /sys/class/block/mmcblk0boot*; do
+    [ -r "$dev/dev" ] || continue
+    number=$(cat "$dev/dev")
+    if awk -v number="$number" '$3==number{found=1} END{exit !found}' /proc/self/mountinfo; then
+        fail "${dev##*/} 已挂载。"
+    fi
+    for holder in "$dev"/holders/*; do
+        [ ! -e "$holder" ] || fail "${dev##*/} 正被其他块设备引用。"
+    done
+done
+if grep -q '/dev/mmcblk0' /proc/swaps; then fail "eMMC 上存在活动交换分区。"; fi
+printf '%s\n' 'RAM、设备树、目标分区几何和挂载检查通过。仍需人工核对板型、引导链及本机备份。'

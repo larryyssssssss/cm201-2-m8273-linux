@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+[ "${interface:-}" = eth0 ] || exit 1
+case "$1" in
+  bound|renew)
+    busybox ifconfig eth0 "$ip" netmask "${subnet:-255.255.255.0}" up
+    set -- ${router:-}
+    if [ "$#" -gt 0 ]; then
+        ip route replace default via "$1" dev eth0
+    fi
+    for server in ${dns:-}; do printf 'nameserver %s\n' "$server"; done >/run/resolv.conf.new
+    mv /run/resolv.conf.new /run/resolv.conf
+    printf 'M8273 wired lease %s\n' "$ip"
+    ;;
+  deconfig)
+    busybox ifconfig eth0 0.0.0.0 up
+    : >/run/resolv.conf
+    ;;
+esac

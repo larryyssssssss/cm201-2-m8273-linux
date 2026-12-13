@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+umask 077
+cd /out
+[ ! -e M8273-rescue.cpio ] && [ ! -L M8273-rescue.cpio ]
+[ ! -e RESCUE-SHA256SUMS ] && [ ! -L RESCUE-SHA256SUMS ]
+work=$(mktemp -d /out/.m8273-rescue.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/root/bin" "$work/root/dev" "$work/root/proc" "$work/root/sys"
+install -m 0755 /rootfs/usr/bin/busybox "$work/root/bin/busybox"
+install -m 0755 /usr/local/bin/ram-init "$work/root/init"
+install -m 0755 /usr/local/bin/ram-check "$work/root/bin/m8273-preflight"
+for applet in sh mount umount mkdir cat setsid cttyhack ls grep awk tr sha256sum dd gzip \
+              sync reboot dmesg fdisk hexdump wc cmp cut tar poweroff find sleep; do
+    ln -s busybox "$work/root/bin/$applet"
+done
+# The initial /dev/console node is needed before devtmpfs is mounted.
+# Use cpio metadata directly so the build container needs no device privileges.
+(cd "$work/root"; find . -print | LC_ALL=C sort | cpio -o -H newc) > "$work/init.cpio"
+python3 /usr/local/bin/console-cpio.py "$work/init.cpio" "$work/M8273-rescue.cpio"
+(cd "$work"; sha256sum M8273-rescue.cpio > RESCUE-SHA256SUMS)
+chown "${M8273_OUTPUT_OWNER:?}" "$work/M8273-rescue.cpio" "$work/RESCUE-SHA256SUMS"
+mv "$work/M8273-rescue.cpio" "$work/RESCUE-SHA256SUMS" .

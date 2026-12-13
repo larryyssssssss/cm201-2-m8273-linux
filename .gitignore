@@ -8,3 +8,6 @@
 *.pub
 *.cpio
 *.ko
+
+/_draft/
+/dist/

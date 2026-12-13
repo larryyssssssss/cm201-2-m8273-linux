@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+export GLIBC_TUNABLES=glibc.pthread.rseq=0
+
+mountpoint -q /proc || busybox mount -t proc proc /proc
+mountpoint -q /sys || busybox mount -t sysfs sysfs /sys
+mountpoint -q /dev || busybox mount -t devtmpfs devtmpfs /dev
+mount -o remount,rw,noatime /
+mountpoint -q /run || mount -t tmpfs -o mode=755,size=48m tmpfs /run
+mountpoint -q /tmp || mount -t tmpfs -o mode=1777,size=48m tmpfs /tmp
+mkdir -p /run/sshd /dev/pts /dev/shm
+mountpoint -q /dev/pts || mount -t devpts devpts /dev/pts -o gid=5,mode=620
+mountpoint -q /dev/shm || mount -t tmpfs -o size=32m,mode=1777 tmpfs /dev/shm
+for item in fd:fd stdin:fd/0 stdout:fd/1 stderr:fd/2; do
+    [ -L "/dev/${item%:*}" ] || ln -s "/proc/self/${item#*:}" "/dev/${item%:*}"
+done
+hostname cm201-m8273
+ip link set lo up
+: >/run/resolv.conf
+if [ ! -s /etc/ssh/ssh_host_ed25519_key ]; then
+    umask 077
+    ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key
+    sync
+fi
+printf 'M8273 SSH fingerprint '
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256
+# BusyBox init starts the inittab services after sysinit returns.

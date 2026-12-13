@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mkdir -p /run /mnt/backup
+printf 'm8273-rescue-v1\n' >/run/m8273-rescue
+echo 'M8273 RAM rescue ready. No partitions have been mounted.'
+if [ -r /sys/block/mmcblk0/size ]; then
+    echo "eMMC sectors: $(cat /sys/block/mmcblk0/size)"
+fi
+while :; do
+    setsid cttyhack sh
+    sleep 1
+done
