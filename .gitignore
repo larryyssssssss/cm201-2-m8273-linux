@@ -1,0 +1,10 @@
+.DS_Store
+*.img
+*.bin
+*.ext4
+*.age
+*.gz
+*.log
+*.pub
+*.cpio
+*.ko
